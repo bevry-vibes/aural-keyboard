@@ -218,11 +218,12 @@ Reference distillation of the bring-up, resolution, and menubar sessions (full s
 
 ### TCC / Input Monitoring (the recurring "no sound" trap)
 
-1. **A TCC grant is keyed to the code signature (cdhash), not the name.**
-   The `com.bevry.aural` row can sit in the DB as granted (`auth_value=2`) while the *current* binary still reports "NOT granted" — every re-sign changed the cdhash and the old grant no longer applies.
+1. **A TCC grant is keyed to a code requirement, not the name.**
+   An ad-hoc app's requirement is its cdhash; a certificate-signed app's requirement is `identifier "com.bevry.aural" and certificate root = H"…"`.
+   The `com.bevry.aural` row can sit in the DB as granted (`auth_value=2`) while the *current* binary still reports "NOT granted" — every re-sign changed the cdhash and the old grant no longer matches.
    Do not trust the DB row; trust `CGPreflightListenEventAccess()` / `aural doctor`.
 2. **Ad-hoc signing re-signs every build → re-grant every build.**
-   Fix: a stable self-signed identity ("Aural Code Signing"; §15 for creation) keeps the cdhash constant so the grant survives rebuilds — `aural system install` and `scripts/package-app.sh` auto-detect and prefer it.
+   Fix: a stable self-signed identity ("Aural Code Signing"; §15 for creation) keeps the code requirement constant so the grant survives rebuilds — `aural system install` and `scripts/package-app.sh` auto-detect and prefer it.
 3. **Self-disclaim creates a new TCC identity; the bundle must not disclaim.**
    A disclaimed re-exec of the bundled binary attributes to the raw binary path, which has no grant.
    `in_app_bundle()` in `main.rs` skips disclaim there — LaunchServices already attributes "Aural".
