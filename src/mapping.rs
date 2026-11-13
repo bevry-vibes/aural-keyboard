@@ -133,8 +133,10 @@ pub fn is_modifier(vk: u8) -> bool {
 		vk,
 		VK_SHIFT
 			| VK_CONTROL
-			| VK_MENU | VK_LWIN
-			| VK_RWIN | VK_APPS
+			| VK_MENU
+			| VK_LWIN
+			| VK_RWIN
+			| VK_APPS
 			| VK_LSHIFT
 			| VK_RSHIFT
 			| VK_LCONTROL
@@ -184,13 +186,13 @@ pub fn map_key(vk: u8, shift: bool) -> Option<MappedNote> {
 		VK_TAB => drum(41, 0.2),
 		VK_OEM_PERIOD => drum(56, 0.2),                     // '.'
 		VK_OEM_7 => drum(if shift { 57 } else { 58 }, 0.2), // '"' / '\''
-		VK_OEM_PLUS => drum(61, 0.2),                       // '+' ('=' unshifted also lands here in v1)
-		VK_OEM_4 => drum(36, 0.2),                          // '['
-		VK_OEM_6 => drum(37, 0.2),                          // ']'
-		VK_1 if shift => drum(54, 2.0),                     // '!'
-		VK_9 if shift => drum(38, 0.2),                     // '('
-		VK_0 if shift => drum(39, 0.2),                     // ')'
-		_ => drum(45, 0.2),                                 // the original `else [45]`
+		VK_OEM_PLUS => drum(61, 0.2), // '+' ('=' unshifted also lands here in v1)
+		VK_OEM_4 => drum(36, 0.2),    // '['
+		VK_OEM_6 => drum(37, 0.2),    // ']'
+		VK_1 if shift => drum(54, 2.0), // '!'
+		VK_9 if shift => drum(38, 0.2), // '('
+		VK_0 if shift => drum(39, 0.2), // ')'
+		_ => drum(45, 0.2),           // the original `else [45]`
 	}
 }
 
