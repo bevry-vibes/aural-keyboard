@@ -170,7 +170,7 @@ Invoking install/uninstall from within the running app is self-safe: `install()`
 - Single-instance `flock` actually excludes on unix — `Ok(None)` bails instead of falling through to run a second engine alongside the first (a latent double-sound bug); Windows already bailed.
   `stop()` waits for the instance to exit (≤3 s) so install's stop-then-start doesn't race the lock.
 - Stale TCC rows are auto-cleared before prompting: every ad-hoc rebuild changes the cdhash and leaves the prior row behind, and every unanswered request parks one — all worthless on the "we don't have access" path.
-  Both `CGRequestListenEventAccess` sites first run `tccutil reset ListenEvent <code-signing identifier>` ("aural" for a naked binary, "com.bevry.aural" in the bundle), so only *this* identity's rows clear; a grant under the other identity is untouched.
+  Both request sites first clear stale rows through the shared `macos-tcc` reset wrapper ("aural" for a naked binary, "com.bevry.aural" in the bundle), so only *this* identity's rows clear; a grant under the other identity is untouched.
 
 ### Scripts
 
@@ -204,7 +204,7 @@ Invoking install/uninstall from within the running app is self-safe: `install()`
 After granting or toggling the entry, **relaunch** — the grant only takes effect on a fresh launch (`aural system install` relaunches the app).
 `aural system doctor` disclaims too, so its Input Monitoring line reports the *CLI binary's* grant — the app (stable bundle identity) can be granted while a freshly built ad-hoc CLI is not; the message names both cases.
 Pitfalls and diagnostics: §12.
-- **SDK notes** — the macOS 26 SDK renamed `CGPreflightListenEventTapAccess` → `CGPreflightListenEventAccess` (same for Request…); we use the new names.
+- **SDK notes** — the macOS 26 SDK renamed `CGPreflightListenEventTapAccess` → `CGPreflightListenEventAccess` (same for Request…); the shared `macos-tcc` crate calls the new names.
   With a permission dialog pending, `CGEventTapCreate` blocks until the user answers — expected TCC behavior, not a hang.
   HIToolbox lives at `/System/Library/Frameworks/Carbon.framework/Frameworks/HIToolbox.framework/` (the old ApplicationServices subframework path is gone).
 - **Daemon** — `src/daemon/unix.rs`: `pre_exec(setsid)` detach, stdio → `aural.log` at spawn, `kill(pid, 0/SIGTERM)` for status/stop, `flock` single-instance (`aural.lock`, auto-released on exit), LaunchAgent plist (`~/Library/LaunchAgents/com.bevry.aural.plist`, RunAtLoad) for enable/disable — parity with the Windows Run key (starts at login, not immediately).
@@ -221,7 +221,7 @@ Reference distillation of the bring-up, resolution, and menubar sessions (full s
 1. **A TCC grant is keyed to a code requirement, not the name.**
    An ad-hoc app's requirement is its cdhash; a certificate-signed app's requirement is `identifier "com.bevry.aural" and certificate root = H"…"`.
    The `com.bevry.aural` row can sit in the DB as granted (`auth_value=2`) while the *current* binary still reports "NOT granted" — every re-sign changed the cdhash and the old grant no longer matches.
-   Do not trust the DB row; trust `CGPreflightListenEventAccess()` / `aural doctor`.
+   Do not trust the DB row; trust the shared `macos-tcc` preflight / `aural doctor`.
 2. **Ad-hoc signing re-signs every build → re-grant every build.**
    Fix: a stable self-signed identity ("Aural Code Signing"; §15 for creation) keeps the code requirement constant so the grant survives rebuilds — `aural system install` and `scripts/package-app.sh` auto-detect and prefer it.
 3. **Self-disclaim creates a new TCC identity; the bundle must not disclaim.**

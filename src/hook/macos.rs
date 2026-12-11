@@ -68,15 +68,6 @@ extern "C" {
 	fn CGEventSourceFlagsState(state_id: i32) -> u64;
 }
 
-// Input Monitoring permission (TCC), introduced in macOS 10.15 as
-// `CG*ListenEventTapAccess` and renamed to `CG*ListenEventAccess` in the
-// macOS 26 SDK (same runtime entry points).
-#[link(name = "CoreGraphics", kind = "framework")]
-extern "C" {
-	fn CGPreflightListenEventAccess() -> bool;
-	fn CGRequestListenEventAccess() -> bool;
-}
-
 #[link(name = "CoreFoundation", kind = "framework")]
 extern "C" {
 	#[allow(non_upper_case_globals)]
@@ -228,10 +219,10 @@ fn is_hotkey(keycode: u16, flags: u64) -> bool {
 	true
 }
 
-/// True if Input Monitoring permission is already granted to this binary
-/// (no prompt; macOS 10.15+).
+/// True if Input Monitoring permission is already granted to this binary.
+/// The shared `macos-tcc` crate owns the preflight call.
 pub fn listen_access_granted() -> bool {
-	unsafe { CGPreflightListenEventAccess() }
+	macos_tcc::status(macos_tcc::Service::InputMonitoring) == macos_tcc::Status::Granted
 }
 
 /// Ask for Input Monitoring — clearing this identity's stale TCC rows first
@@ -239,7 +230,7 @@ pub fn listen_access_granted() -> bool {
 /// accumulate rows; see `macos::reset_stale_tcc_entries`).
 fn request_listen_event_access() -> bool {
 	crate::macos::reset_stale_tcc_entries();
-	unsafe { CGRequestListenEventAccess() }
+	macos_tcc::request(macos_tcc::Service::InputMonitoring) == macos_tcc::Status::Granted
 }
 
 // --- spawn / stop ---

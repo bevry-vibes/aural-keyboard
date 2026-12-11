@@ -169,13 +169,7 @@ pub fn reset_stale_tcc_entries() {
 	if !identifier.contains('.') {
 		return; // not a bundle identifier — tccutil cannot target it
 	}
-	let ok = std::process::Command::new("tccutil")
-		.args(["reset", "ListenEvent", &identifier])
-		.stdout(std::process::Stdio::null())
-		.stderr(std::process::Stdio::null())
-		.status()
-		.map(|s| s.success())
-		.unwrap_or(false);
+	let ok = macos_tcc::reset(macos_tcc::Service::InputMonitoring, &identifier).is_ok();
 	if ok {
 		eprintln!("aural: cleared stale Input Monitoring entries for \"{identifier}\"");
 	}
