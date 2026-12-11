@@ -12,4 +12,5 @@ this process is documented in the upstream repo's [local tweaks pattern](https:/
 - https://github.com/bevry-vibes/skills/blob/main/conventions.md — **applies.** The bevry/base config files, the wrapping rule (break for meaning, never for width), and splat naming
 - https://github.com/bevry-vibes/skills/blob/main/plans.md — **applies.** Cross-harness plan recording in `.plans/`
 - https://github.com/bevry-vibes/skills/blob/main/build.md — **applies.** Menu-bar/tray build, packaging, and login-autostart; this repo is the native-Rust worked example (`src/system.rs`)
+- https://github.com/bevry-vibes/skills/blob/main/automate.md — **applies.** Never grant a terminal or harness. This repo is the Input Monitoring worked example: a stable signing identity, Aural.app, and self-disclaim for the bare CLI.
 - https://github.com/bevry-vibes/skills/blob/main/minimax.md — **applies** when the running agent is a MiniMax M3 model (its rules gate themselves on model and harness)
