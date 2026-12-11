@@ -248,10 +248,11 @@ fn doctor() -> Result<()> {
 			println!("hook: CGEventTap listen-only; Input Monitoring permission: granted");
 		} else {
 			println!(
-				"hook: CGEventTap listen-only; Input Monitoring permission: NOT granted\n  \
-                 → grant aural (or Aural, if the app is installed) in System Settings →\n    \
-                 Privacy & Security → Input Monitoring, then restart aural\n    \
-                 (`aural system install` relaunches the app)."
+				"hook: CGEventTap listen-only; Input Monitoring permission for this process: NOT granted\n  \
+                 → This check covers the process that ran it, often Terminal. The installed\n    \
+                 Aural.app has its own TCC grant; check its menu-bar status or aural.log.\n  \
+                 → To grant this CLI process, enable \"aural\" in System Settings →\n    \
+                 Privacy & Security → Input Monitoring, then restart it."
 			);
 		}
 		println!(
