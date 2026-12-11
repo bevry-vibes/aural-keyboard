@@ -950,8 +950,8 @@ checksum = "dae608c151f68243f2b000364e1f7b186d9c29845f7d2d85bd31b9ad77ad552b"
 
 [[package]]
 name = "macos-tcc"
-version = "0.1.0"
-source = "git+https://github.com/bevry-vibes/macos-tcc?tag=v0.1.1#9128a04f36041d53f484ded91fe345f938d4611a"
+version = "0.1.2"
+source = "git+https://github.com/bevry-vibes/macos-tcc?tag=v0.1.2#bd4c1249f7e2f46a853d495a896c7604719e7b5e"
 
 [[package]]
 name = "memchr"
