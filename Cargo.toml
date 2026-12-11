@@ -1,6 +1,6 @@
 [package]
 name = "aural"
-version = "0.6.0"
+version = "0.6.1"
 edition = "2021"
 description = "System-wide melodic keyboard sounds: piano for letters, drums for everything else (a port of aural-coding to the OS)"
 repository = "https://github.com/bevry-vibes/aural-keyboard"
@@ -27,7 +27,7 @@ libc = "0.2"
 # libappindicator on Linux, AppKit on macOS), keeping the Windows build free of
 # GUI frameworks (DESIGN.md D8: "add tray/GUI without touching the engine").
 [target.'cfg(target_os = "macos")'.dependencies]
-macos-tcc = { git = "https://github.com/bevry-vibes/macos-tcc", tag = "v0.1.2" }
+macos-tcc = { version = "0.1.2", git = "https://github.com/bevry-vibes/macos-tcc", tag = "v0.1.2" }
 objc2 = "0.6"
 objc2-app-kit = "0.3"
 objc2-foundation = "0.3"
