@@ -151,7 +151,7 @@ Three **hidden internal** subcommands remain because the machinery invokes the b
 
 ### What `aural system install` does per platform
 
-- **macOS** — wraps this binary as `~/Applications/Aural.app` (copy + embedded `AppIcon.icns` + `LSUIElement` plist + code-sign: prefer the stable "Aural Code Signing" self-signed identity so the TCC grant survives reinstall, else `AURAL_SIGN_IDENTITY`, else ad-hoc). LaunchAgent `ProgramArguments` = `[bundle binary, system, tray]`; launches via `open` right after install (LaunchServices attributes the TCC prompt to "Aural").
+- **macOS** — wraps this binary as `~/Applications/Aural.app` (copy + embedded `AppIcon.icns` + `LSUIElement` plist + code-sign: prefer the stable "Bevry Self-Signing" self-signed identity so the TCC grant survives reinstall, else `AURAL_SIGN_IDENTITY`, else ad-hoc). LaunchAgent `ProgramArguments` = `[bundle binary, system, tray]`; launches via `open` right after install (LaunchServices attributes the TCC prompt to "Aural").
   The LaunchAgent also carries `AssociatedBundleIdentifiers` = `com.bevry.aural`. On an existing install, Background Task Management can keep the certificate's `O=bevry` developer container cached. The app association is expected to replace it after a BTM reset or on a fresh install; this is not verified on the current machine because the cache was not reset.
 - **Linux** — `src/system/linux.rs`, the dedicated-user mode (§13).
   Two phases: the user phase explains the plan and re-execs `sudo <exe> system install`; the root phase (euid 0 + `SUDO_USER`) writes everything — `aural` system user + group, group-writable `/var/lib/aural` state, binary copied to `/usr/local/bin/aural` (immune to `cargo clean`), the keyboard-only udev ACL rule, the hardened `aural.service` (`ExecStart=aural system daemon`, `ExecStartPre=+aural system acl-wait`, full sandbox block), `AURAL_CONFIG_DIR` via environment.d + profile.d, the per-login `aural-pipewire-acl.service`, and the tray autostart.
@@ -224,7 +224,7 @@ Reference distillation of the bring-up, resolution, and menubar sessions (full s
    The `com.bevry.aural` row can sit in the DB as granted (`auth_value=2`) while the *current* binary still reports "NOT granted" — every re-sign changed the cdhash and the old grant no longer matches.
    Do not trust the DB row; trust the shared `macos-tcc` preflight / `aural doctor`.
 2. **Ad-hoc signing re-signs every build → re-grant every build.**
-   Fix: a stable self-signed identity ("Aural Code Signing"; §15 for creation) keeps the code requirement constant so the grant survives rebuilds — `aural system install` and `scripts/package-app.sh` auto-detect and prefer it.
+   Fix: a stable self-signed identity ("Bevry Self-Signing"; §15 for creation) keeps the code requirement constant so the grant survives rebuilds — `aural system install` and `scripts/package-app.sh` auto-detect and prefer it.
 3. **Self-disclaim creates a new TCC identity; the bundle must not disclaim.**
    A disclaimed re-exec of the bundled binary attributes to the raw binary path, which has no grant.
    `in_app_bundle()` in `main.rs` skips disclaim there — LaunchServices already attributes "Aural".
@@ -367,7 +367,7 @@ Doctor also reports Secure Event Input state and names any app holding it (§12)
 
 The grant is keyed to the code signature, so ad-hoc rebuilds re-prompt.
 For a stable identity, create a self-signed code-signing certificate (Keychain Access → Certificate Assistant → Create a Certificate → Self-Signed Root / Code Signing).
-`aural system install` uses `AURAL_SIGN_IDENTITY` if set, else the "Aural Code Signing" identity if present in the login keychain, else ad-hoc — same rules as `scripts/package-app.sh`.
+`aural system install` uses `AURAL_SIGN_IDENTITY` if set, else the "Bevry Self-Signing" identity if present in the login keychain, else ad-hoc — same rules as `scripts/package-app.sh`. Create the shared identity with `../macos-tcc/scripts/make-signing-identity.sh`.
 
 Dev-machine openssl route (CLI instead of Keychain GUI — end users never sign anything):
 

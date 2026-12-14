@@ -450,7 +450,7 @@ fn info_plist() -> String {
 	)
 }
 
-/// Code-sign the bundle: prefer the stable "Aural Code Signing" self-signed identity (keeps the TCC grant valid across reinstalls — DESIGN.md §12), then `AURAL_SIGN_IDENTITY`, else ad-hoc (`-`; free, but the grant must be re-made after every reinstall).
+/// Code-sign the bundle: prefer the stable "Bevry Self-Signing" self-signed identity (keeps the TCC grant valid across reinstalls — DESIGN.md §12), then `AURAL_SIGN_IDENTITY`, else ad-hoc (`-`; free, but the grant must be re-made after every reinstall).
 #[cfg(target_os = "macos")]
 fn codesign(app: &std::path::Path) -> Result<()> {
 	let identity = std::env::var("AURAL_SIGN_IDENTITY")
@@ -474,17 +474,18 @@ fn codesign(app: &std::path::Path) -> Result<()> {
 	Ok(())
 }
 
-/// Is the "Aural Code Signing" identity present in the keychain? (Mirrors `scripts/package-app.sh`.)
+/// Is the "Bevry Self-Signing" identity present in the keychain? (Mirrors `scripts/package-app.sh`.)
 #[cfg(target_os = "macos")]
 fn find_aural_signing_identity() -> Option<String> {
 	let out = std::process::Command::new("security")
-		.args(["find-identity", "-v", "-p", "codesigning"])
+		.args(["find-certificate", "-c", "Bevry Self-Signing", "-p"])
 		.output()
 		.ok()?;
-	let list = String::from_utf8_lossy(&out.stdout);
-	list.lines()
-		.any(|l| l.contains("Aural Code Signing"))
-		.then(|| "Aural Code Signing".to_string())
+	if out.status.success() {
+		Some("Bevry Self-Signing".to_string())
+	} else {
+		None
+	}
 }
 
 // --- the installed app (Windows): a stable exe copy ---
