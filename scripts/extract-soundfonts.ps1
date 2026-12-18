@@ -1,5 +1,4 @@
-# Extracts the aural-coding mapped notes from gleitz/midi-js-soundfonts FluidR3_GM
-# base64 .js bundles into per-note .ogg files under assets/soundfonts/.
+# Extracts the aural-coding mapped notes from gleitz/midi-js-soundfonts FluidR3_GM base64 .js bundles into per-note .ogg files under assets/soundfonts/.
 # Provenance/reproducibility script — the .js bundles in assets/source/ are git-ignored.
 #
 # Usage:

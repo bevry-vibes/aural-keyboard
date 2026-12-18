@@ -16,8 +16,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test
       - run: cargo build --release
-      # publish before packaging: cargo publish requires a clean working tree,
-      # and the zip artifacts written below would dirty it
+      # publish before packaging: cargo publish requires a clean working tree, and the zip artifacts written below would dirty it
       - name: publish to crates.io
         run: cargo publish
         env:
