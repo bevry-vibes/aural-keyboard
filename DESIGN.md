@@ -50,7 +50,7 @@ Success = typing anywhere feels like the Atom extension (< ~15 ms p95 press→so
 | Finding | Projects |
 |---|---|
 | Rust cross-platform stack proven: rodio + symphonia + rubato + crossbeam, **custom native hooks** (winapi / core-graphics / x11), not rdev; device-change rerouting pitfall documented (pinned rodio git rev) | KeyEcho (850★) |
-| Rust on macOS: rodio 0.20 + CGEventTap FFI + crossbeam worker channel; Input Monitoring (no Accessibility); re-grant after ad-hoc rebuilds | TickeysRedux |
+| Rust on macOS: rodio 0.20 + CGEventTap FFI + crossbeam worker channel; Input Monitoring (no System & App Protection Override); re-grant after ad-hoc rebuilds | TickeysRedux |
 | CLI/daemon UX: `start`/`stop`/PID file, pre-loaded WAVs, key-repeat dedup (rdev + rodio `play_raw` — no envelopes, hence our custom mixer) | Thockify-CLI |
 | Latency gold standard: dedicated hook thread + **custom render callback = lock-free polyphonic mixer**, 64–128-frame buffers, PCM pre-decoded, **SPSC lock-free ring hook→audio**, RT-safe callback (no alloc/locks/ARC). Target <3 ms | TypeTock (Swift) |
 | Voice-pool on AVAudioEngine; ±5% pitch / ±25% gain jitter; 30 s idle auto-suspend | keesound (Swift) |

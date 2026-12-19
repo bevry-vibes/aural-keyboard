@@ -2,7 +2,7 @@
 //! (DESIGN.md D3 — hand-rolled CoreGraphics/CoreFoundation FFI like
 //! KeyEcho/TickeysRedux; no rdev). Listen-only taps never block events
 //! (pass-through parity with the Windows LL hook) and need only the Input
-//! Monitoring permission, not Accessibility.
+//! Monitoring permission, not System & App Protection Override.
 
 use super::{handle_key, init, is_pressed, log_keys_enabled, set_caps_lock, toggle_mute};
 use crate::keycodes;
