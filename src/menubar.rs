@@ -19,6 +19,19 @@ use tray_icon::menu::{
 };
 use tray_icon::TrayIconBuilder;
 
+#[cfg(target_os = "macos")]
+use objc2::rc::Retained;
+#[cfg(target_os = "macos")]
+use objc2::runtime::NSObject;
+#[cfg(target_os = "macos")]
+use objc2::{define_class, msg_send, sel, MainThreadMarker, MainThreadOnly};
+#[cfg(target_os = "macos")]
+use objc2_app_kit::{NSMenu, NSMenuItem, NSSlider, NSTextField, NSView};
+#[cfg(target_os = "macos")]
+use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
+#[cfg(target_os = "macos")]
+use tray_icon::menu::ContextMenu;
+
 /// Menu item ids handled in `handle_event`.
 const ID_MUTE: &str = "mute";
 const ID_LOGIN: &str = "login";
@@ -61,6 +74,90 @@ fn spawn_engine() -> std::thread::JoinHandle<()> {
 	})
 }
 
+// --- macOS native volume slider ---
+
+// Target for the volume slider's action (NSSlider.target is weak, so AppMenu retains this object for the menu's lifetime).
+#[cfg(target_os = "macos")]
+define_class!(
+	#[unsafe(super(NSObject))]
+	#[name = "AuralVolumeTarget"]
+	#[thread_kind = MainThreadOnly]
+	struct VolumeTarget;
+
+	impl VolumeTarget {
+		#[unsafe(method(volumeChanged:))]
+		fn volume_changed(&self, sender: Option<&NSSlider>) {
+			let Some(slider) = sender else {
+				return;
+			};
+			let volume = slider_to_volume(slider.doubleValue());
+			if let Err(e) = crate::config::update(|c| c.volume = volume) {
+				eprintln!("aural tray: saving volume: {e:#}");
+			}
+		}
+	}
+);
+
+/// Map the slider's 0–100 percentage to config volume (0.0–1.0).
+#[cfg(target_os = "macos")]
+fn slider_to_volume(percent: f64) -> f32 {
+	(percent / 100.0).clamp(0.0, 1.0) as f32
+}
+
+/// Insert a native view-backed NSMenuItem as the first menu item: a "Volume" label and a continuous 0–100% NSSlider.
+/// Returns the retained action target; the caller must keep it alive because NSSlider.target is weak.
+#[cfg(target_os = "macos")]
+fn add_volume_item(
+	menu: &Menu,
+	initial_volume: f32,
+	mtm: MainThreadMarker,
+) -> Result<Retained<VolumeTarget>> {
+	let ns_menu = unsafe { (menu.ns_menu() as *const NSMenu).as_ref() }
+		.context("menu has no native NSMenu")?;
+	let target: Retained<VolumeTarget> = unsafe {
+		let target = mtm.alloc::<VolumeTarget>().set_ivars(());
+		msg_send![super(target), init]
+	};
+
+	let view = NSView::initWithFrame(
+		mtm.alloc::<NSView>(),
+		NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(220.0, 30.0)),
+	);
+
+	let label = NSTextField::labelWithString(&NSString::from_str("Volume"), mtm);
+	label.setFrame(NSRect::new(
+		NSPoint::new(14.0, 7.0),
+		NSSize::new(56.0, 17.0),
+	));
+
+	let value = (initial_volume.clamp(0.0, 1.0) as f64) * 100.0;
+	let slider = unsafe {
+		NSSlider::sliderWithValue_minValue_maxValue_target_action(
+			value,
+			0.0,
+			100.0,
+			Some(&target),
+			Some(sel!(volumeChanged:)),
+			mtm,
+		)
+	};
+	slider.setContinuous(true);
+	slider.setFrame(NSRect::new(
+		NSPoint::new(78.0, 4.0),
+		NSSize::new(130.0, 22.0),
+	));
+
+	view.addSubview(&label);
+	view.addSubview(&slider);
+
+	let item = NSMenuItem::new(mtm);
+	item.setTitle(&NSString::from_str("Volume"));
+	item.setView(Some(&view));
+	item.setEnabled(true);
+	ns_menu.insertItem_atIndex(&item, 0);
+	Ok(target)
+}
+
 // --- macOS shell (NSStatusItem via AppKit) ---
 
 #[cfg(target_os = "macos")]
@@ -75,11 +172,11 @@ pub fn run() -> Result<()> {
 	}
 	let engine = spawn_engine();
 
+	// Set up AppKit on the main thread before building the menu: the native volume item needs NSApplication/NSMenu initialized.
+	let app = app_main();
+
 	let icon = load_icon().context("loading menubar icon")?;
 	let menu = build_menu(true)?;
-
-	// Set up AppKit on the main thread.
-	let app = app_main();
 
 	// Create the status item now that the app is running. tray-icon requires the icon to be created on the main thread once the event loop is active.
 	let _tray = TrayIconBuilder::new()
@@ -291,6 +388,10 @@ struct AppMenu {
 	install: CheckMenuItem,
 	#[cfg_attr(target_os = "macos", allow(dead_code))]
 	uninstall: CheckMenuItem,
+	/// The NSSlider's target is weak; retain the action object here for the menu's lifetime.
+	#[cfg(target_os = "macos")]
+	#[allow(dead_code)]
+	volume_target: Retained<VolumeTarget>,
 }
 
 impl AppMenu {
@@ -377,11 +478,20 @@ fn build_menu(hosted: bool) -> Result<AppMenu> {
 		.build();
 	menu.append(&quit)?;
 
+	#[cfg(target_os = "macos")]
+	let volume_target = add_volume_item(
+		&menu,
+		cfg.volume,
+		MainThreadMarker::new().context("the menu bar must be built on the main thread")?,
+	)?;
+
 	Ok(AppMenu {
 		menu,
 		mute,
 		install,
 		uninstall,
+		#[cfg(target_os = "macos")]
+		volume_target,
 	})
 }
 
@@ -464,4 +574,16 @@ fn spawn_doctor() {
 fn which(bin: &str) -> bool {
 	std::env::var_os("PATH")
 		.is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join(bin).is_file()))
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+	use super::slider_to_volume;
+
+	#[test]
+	fn volume_slider_percent_maps_to_config_range() {
+		assert!((slider_to_volume(80.0) - 0.8).abs() < 1e-6);
+		assert_eq!(slider_to_volume(-1.0), 0.0);
+		assert_eq!(slider_to_volume(150.0), 1.0);
+	}
 }
