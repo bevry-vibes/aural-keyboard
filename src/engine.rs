@@ -26,6 +26,27 @@ pub fn request_stop() {
 	STOP.store(true, Ordering::Relaxed);
 }
 
+/// True once a stop (Quit / Ctrl+C) has been requested.
+pub fn stop_requested() -> bool {
+	STOP.load(Ordering::Relaxed)
+}
+
+/// Removes the engine PID file on drop, even when `run` returns early via `?` (e.g. hook failure), so status/doctor never report a live pid for an engine that already exited.
+struct PidFile;
+
+impl PidFile {
+	fn write() -> Self {
+		let _ = std::fs::write(config::pid_path(), std::process::id().to_string());
+		PidFile
+	}
+}
+
+impl Drop for PidFile {
+	fn drop(&mut self) {
+		let _ = std::fs::remove_file(config::pid_path());
+	}
+}
+
 /// Install the Ctrl+C handler for foreground runs (idempotent).
 pub fn install_ctrlc() {
 	let _ = ctrlc::set_handler(request_stop);
@@ -92,7 +113,7 @@ pub fn run(daemon: bool, stdin_keys: bool, bench_tx: Option<Sender<u64>>) -> Res
 	};
 	let config = config::load();
 	// Record the pid before installing the hook: the macOS grant wait can block there for minutes, and a blocked instance must stay visible to `aural status`/`stop`.
-	std::fs::write(config::pid_path(), std::process::id().to_string()).ok();
+	let _pid = PidFile::write();
 	let mut hook = None;
 	if stdin_keys {
 		eprintln!("aural: reading keys from stdin (each char = a key, Enter = Return)");
@@ -170,6 +191,5 @@ pub fn run(daemon: bool, stdin_keys: bool, bench_tx: Option<Sender<u64>>) -> Res
 		crate::hook::stop(hook);
 	}
 	drop(stream);
-	let _ = std::fs::remove_file(config::pid_path());
 	Ok(())
 }

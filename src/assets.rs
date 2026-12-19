@@ -92,7 +92,7 @@ static DRUM_OGG: &[(u8, &[u8])] = &[
 	(61, include_bytes!("../assets/soundfonts/drums/Db4.ogg")),
 ];
 
-/// Decode, trim, and resample every mapped note; leak the bank for the program lifetime.
+/// Decode, trim, resample, and normalize every mapped note; leak the bank for the program lifetime.
 pub fn load(sample_rate: u32) -> Result<&'static SampleBank> {
 	let mut bank = Box::new(SampleBank {
 		piano: std::array::from_fn(|_| None),
@@ -104,7 +104,32 @@ pub fn load(sample_rate: u32) -> Result<&'static SampleBank> {
 	for (midi, bytes) in DRUM_OGG {
 		bank.drums[*midi as usize] = Some(load_one(bytes, sample_rate)?);
 	}
+	normalize(&mut bank);
 	Ok(Box::leak(bank))
+}
+
+/// Peak the bank's loudest note is normalized to.
+/// The upstream FluidR3 samples are very quiet (largest decoded peak ≈0.16, most piano notes ≈0.02–0.07), so at the configured volume/velocity the engine wrote ≈-30 dBFS peaks — effectively inaudible at normal system volume.
+/// One bank-wide gain preserves relative note/instrument loudness and all velocity semantics (the 2.0 crash note stays under full scale at the default 0.8 volume), while bringing output in line with typical system audio.
+const TARGET_PEAK: f32 = 0.5;
+
+/// Apply a single makeup gain so the loudest note peaks at [TARGET_PEAK] (no-op for an empty or silent bank).
+fn normalize(bank: &mut SampleBank) {
+	let mut peak = 0.0f32;
+	for sample in bank.piano.iter().chain(bank.drums.iter()).flatten() {
+		for &x in &sample.data {
+			peak = peak.max(x.abs());
+		}
+	}
+	if peak <= 0.0 {
+		return;
+	}
+	let gain = TARGET_PEAK / peak;
+	for sample in bank.piano.iter_mut().chain(bank.drums.iter_mut()).flatten() {
+		for x in &mut sample.data {
+			*x *= gain;
+		}
+	}
 }
 
 fn load_one(bytes: &'static [u8], device_rate: u32) -> Result<Sample> {
@@ -209,4 +234,34 @@ fn resample_to(data: Vec<f32>, from: u32, to: u32) -> Result<Vec<f32>> {
 		);
 	}
 	Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn real_bank_is_normalized_and_audible() {
+		let bank = load(48_000).expect("load embedded bank");
+		let mut peak = 0.0f32;
+		for sample in bank.piano.iter().chain(bank.drums.iter()).flatten() {
+			for &x in &sample.data {
+				peak = peak.max(x.abs());
+			}
+		}
+		assert!(
+			(peak - TARGET_PEAK).abs() < 1e-4,
+			"bank peak {peak} != {TARGET_PEAK}"
+		);
+		// A letter (D4) at the default 0.8 volume should now be clearly audible.
+		let d4 = bank
+			.get(crate::mapping::Instrument::Piano, 62)
+			.expect("D4 sample");
+		let d4_peak = d4.data.iter().fold(0.0f32, |m, &x| m.max(x.abs()));
+		assert!(
+			d4_peak * 0.8 > 0.1,
+			"D4 peak after volume {} is still too quiet",
+			d4_peak * 0.8
+		);
+	}
 }

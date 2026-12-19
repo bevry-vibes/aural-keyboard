@@ -38,11 +38,25 @@ fn probe_hostable() -> bool {
 }
 
 /// Spawn the engine on its worker thread (stderr → log, failures logged — when launched via `open`/autostart, stderr is otherwise discarded).
+/// Retries with capped exponential backoff when the engine exits with an error (e.g. Input Monitoring not granted before the 5-minute wait timed out, or no output device at login), so a late grant or device recovery brings sound back without relaunching the tray.
+/// Quit sets `engine::stop_requested`, which exits both the engine and this loop.
 fn spawn_engine() -> std::thread::JoinHandle<()> {
 	std::thread::spawn(|| {
 		redirect_stderr_to_log();
-		if let Err(e) = crate::engine::run(false, false, None) {
-			eprintln!("aural tray: engine error: {e:#}");
+		let mut backoff = std::time::Duration::from_secs(2);
+		loop {
+			if let Err(e) = crate::engine::run(false, false, None) {
+				eprintln!("aural tray: engine error: {e:#}");
+			}
+			if crate::engine::stop_requested() {
+				break;
+			}
+			eprintln!("aural tray: restarting engine in {} s", backoff.as_secs());
+			std::thread::sleep(backoff);
+			if crate::engine::stop_requested() {
+				break;
+			}
+			backoff = (backoff * 2).min(std::time::Duration::from_secs(60));
 		}
 	})
 }

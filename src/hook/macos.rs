@@ -11,7 +11,7 @@ use crate::mixer::{SharedFlags, Trigger};
 use anyhow::{Context, Result};
 use crossbeam_channel::Sender;
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicPtr, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, Ordering};
 use std::sync::Arc;
 
 // --- CoreGraphics / CoreFoundation FFI (no crates; DESIGN.md D3) ---
@@ -228,8 +228,12 @@ pub fn listen_access_granted() -> bool {
 /// Ask for Input Monitoring — clearing this identity's stale TCC rows first
 /// so the System Settings list stays clean (rebuilds and unanswered requests
 /// accumulate rows; see `macos::reset_stale_tcc_entries`).
+/// Only once per process: engine retries must not wipe a grant the user just made.
 fn request_listen_event_access() -> bool {
-	crate::macos::reset_stale_tcc_entries();
+	static RESET_STALE_DONE: AtomicBool = AtomicBool::new(false);
+	if !RESET_STALE_DONE.swap(true, Ordering::Relaxed) {
+		crate::macos::reset_stale_tcc_entries();
+	}
 	macos_tcc::request(macos_tcc::Service::InputMonitoring) == macos_tcc::Status::Granted
 }
 
@@ -281,13 +285,17 @@ pub fn spawn(
 					granted = true;
 					break;
 				}
+				if crate::engine::stop_requested() {
+					break;
+				}
 			}
 			if !granted {
-				ready_tx
-					.send(Err(anyhow::anyhow!(
-						"timed out waiting for Input Monitoring permission"
-					)))
-					.ok();
+				let message = if crate::engine::stop_requested() {
+					"stopped while waiting for Input Monitoring permission"
+				} else {
+					"timed out waiting for Input Monitoring permission"
+				};
+				ready_tx.send(Err(anyhow::anyhow!(message))).ok();
 				return;
 			}
 			eprintln!("aural: Input Monitoring granted");
