@@ -74,3 +74,6 @@ target/
 
 # Soundfont source bundles (see scripts/extract-soundfonts.ps1)
 assets/source/
+# Documentation is tracked in this project
+!docs/
+!docs/**
